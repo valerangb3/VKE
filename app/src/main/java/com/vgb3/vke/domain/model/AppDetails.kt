@@ -10,4 +10,5 @@ data class AppDetails(
     val screenshotItems: List<String>,
     val description: String,
     val iconApp: String,
+    val isInWishlist: Boolean = false,
 )

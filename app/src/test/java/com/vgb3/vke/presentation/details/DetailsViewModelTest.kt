@@ -6,11 +6,16 @@ import com.vgb3.vke.domain.model.SimilarApp
 import com.vgb3.vke.domain.repository.AppRepository
 import com.vgb3.vke.domain.usecase.GetAppDetailsUseCase
 import com.vgb3.vke.domain.usecase.GetSimilarAppsUseCase
+import com.vgb3.vke.domain.usecase.ObserveAppDetailsUseCase
+import com.vgb3.vke.domain.usecase.ToggleWishlistUseCase
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -126,21 +131,72 @@ class DetailsViewModelTest {
         assertEquals(DetailsUiState.Content(details, emptyList()), viewModel.state.value)
     }
 
+    @Test
+    fun wishlistChangesFromRepositoryUpdateStateAndKeepInstallationAndSimilarApps() = runTest {
+        val repository = FakeRepository { details }
+        val similar = listOf(SimilarApp("other", "Other", ""))
+        repository.loadSimilar = { similar }
+        val viewModel = createViewModel(details.id, repository)
+        advanceUntilIdle()
+        viewModel.onInstallClick()
+        runCurrent()
+
+        viewModel.toggleWishlist()
+        runCurrent()
+        val content = viewModel.state.value as DetailsUiState.Content
+        assertEquals(true, content.isInWishlist)
+        assertEquals(true, content.details.isInWishlist)
+        assertEquals(similar, content.similarApps)
+        assertEquals(InstallState.Installing(0), content.installState)
+
+        repository.storedDetails.value = details
+        runCurrent()
+        assertEquals(false, (viewModel.state.value as DetailsUiState.Content).isInWishlist)
+        viewModel.onInstallClick()
+    }
+
+    @Test
+    fun wishlistClickWaitsForDatabaseEmissionBeforeChangingState() = runTest {
+        val writeFinished = CompletableDeferred<Unit>()
+        val repository = FakeRepository { details }
+        repository.beforeToggle = { writeFinished.await() }
+        val viewModel = createViewModel(details.id, repository)
+        advanceUntilIdle()
+
+        viewModel.toggleWishlist()
+        runCurrent()
+        assertEquals(false, (viewModel.state.value as DetailsUiState.Content).isInWishlist)
+        writeFinished.complete(Unit)
+        runCurrent()
+        assertEquals(true, (viewModel.state.value as DetailsUiState.Content).isInWishlist)
+    }
+
     private fun createViewModel(appId: String, repository: AppRepository) = DetailsViewModel(
         appId,
         GetAppDetailsUseCase(repository),
         GetSimilarAppsUseCase(repository),
+        ObserveAppDetailsUseCase(repository),
+        ToggleWishlistUseCase(repository),
     )
 
     private class FakeRepository(var loadDetails: suspend () -> AppDetails) : AppRepository {
+        val storedDetails = MutableStateFlow<AppDetails?>(null)
         val requestedIds = mutableListOf<String>()
+        var beforeToggle: suspend () -> Unit = {}
         var loadSimilar: suspend () -> List<SimilarApp> = { emptyList() }
 
         override suspend fun getApps(): List<App> = error("Not used")
 
         override suspend fun getAppDetails(id: String): AppDetails {
             requestedIds += id
-            return loadDetails()
+            return loadDetails().also { storedDetails.value = it }
+        }
+
+        override fun observeAppDetails(id: String) = storedDetails.filterNotNull()
+
+        override suspend fun toggleWishlist(id: String) {
+            beforeToggle()
+            storedDetails.update { it?.copy(isInWishlist = !it.isInWishlist) }
         }
 
         override suspend fun getSimilarApps(id: String): List<SimilarApp> = loadSimilar()

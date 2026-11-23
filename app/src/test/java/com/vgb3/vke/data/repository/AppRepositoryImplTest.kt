@@ -1,6 +1,7 @@
 package com.vgb3.vke.data.repository
 
 import com.vgb3.vke.domain.model.SimilarApp
+import com.vgb3.vke.testutil.FakeAppDetailsDao
 import com.vgb3.vke.testutil.FakeCatalogApi
 import com.vgb3.vke.testutil.TestData.app
 import com.vgb3.vke.testutil.TestData.appDto
@@ -16,7 +17,7 @@ import org.junit.Test
 
 class AppRepositoryImplTest {
     private val api = FakeCatalogApi()
-    private val repository = AppRepositoryImpl(api)
+    private val repository = AppRepositoryImpl(api, FakeAppDetailsDao())
 
     @Test
     fun getAppsMapsEveryItemAndPreservesServerOrder() = runTest {

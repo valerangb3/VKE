@@ -3,6 +3,7 @@ package com.vgb3.vke.data.network
 import com.vgb3.vke.data.mapper.toDomain
 import com.vgb3.vke.data.repository.AppRepositoryImpl
 import com.vgb3.vke.di.NetworkModule
+import com.vgb3.vke.testutil.FakeAppDetailsDao
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import okhttp3.mockwebserver.MockResponse
@@ -41,7 +42,7 @@ class CatalogApiTest {
     fun catalogIsLoadedThroughRepositoryAndKeepsServerIds() = runBlocking {
         server.enqueue(jsonResponse(fixture("catalog.json")))
 
-        val apps = AppRepositoryImpl(api).getApps()
+        val apps = AppRepositoryImpl(api, FakeAppDetailsDao()).getApps()
 
         assertEquals(listOf(APP_ID, "82ea6f63-2b2a-43e1-b54c-ec62e6e27229"), apps.map { it.id })
         assertEquals("QuickNote", apps.first().title)
@@ -61,7 +62,7 @@ class CatalogApiTest {
             ]
         """.trimIndent()))
 
-        val apps = AppRepositoryImpl(api).getApps()
+        val apps = AppRepositoryImpl(api, FakeAppDetailsDao()).getApps()
 
         assertEquals(listOf("", ""), apps.map { it.description })
         assertEquals(listOf("", ""), apps.map { it.iconUrl })
@@ -71,7 +72,7 @@ class CatalogApiTest {
     fun emptyCatalogIsSuccessful() = runBlocking {
         server.enqueue(jsonResponse("[]"))
 
-        assertTrue(AppRepositoryImpl(api).getApps().isEmpty())
+        assertTrue(AppRepositoryImpl(api, FakeAppDetailsDao()).getApps().isEmpty())
     }
 
     @Test
@@ -106,7 +107,7 @@ class CatalogApiTest {
         server.enqueue(MockResponse().setResponseCode(503))
 
         val exception = try {
-            AppRepositoryImpl(api).getApps()
+            AppRepositoryImpl(api, FakeAppDetailsDao()).getApps()
             error("Expected HTTP failure")
         } catch (exception: HttpException) {
             exception
@@ -120,7 +121,7 @@ class CatalogApiTest {
         server.enqueue(jsonResponse("""[{"id":"broken"}]"""))
 
         try {
-            AppRepositoryImpl(api).getApps()
+            AppRepositoryImpl(api, FakeAppDetailsDao()).getApps()
             error("Expected serialization failure")
         } catch (_: SerializationException) {
             // name обязателен: некорректный ответ не превращается в пустой каталог.
@@ -131,7 +132,7 @@ class CatalogApiTest {
     fun repositoryLoadsSelectedAppDetailsFromWorkingServerRoute() = runBlocking {
         server.enqueue(jsonResponse(fixture("app-details.json")))
 
-        val details = AppRepositoryImpl(api).getAppDetails(APP_ID)
+        val details = AppRepositoryImpl(api, FakeAppDetailsDao()).getAppDetails(APP_ID)
 
         assertEquals(APP_ID, details.id)
         assertEquals("QuickNote", details.name)
@@ -146,7 +147,7 @@ class CatalogApiTest {
         server.enqueue(MockResponse().setResponseCode(404))
 
         val exception = try {
-            AppRepositoryImpl(api).getAppDetails(APP_ID)
+            AppRepositoryImpl(api, FakeAppDetailsDao()).getAppDetails(APP_ID)
             error("Expected HTTP failure")
         } catch (exception: HttpException) {
             exception
@@ -160,7 +161,7 @@ class CatalogApiTest {
     fun otherAppsComeFromCatalogAndExcludeSelectedApp() = runBlocking {
         server.enqueue(jsonResponse(fixture("catalog.json")))
 
-        val apps = AppRepositoryImpl(api).getSimilarApps(APP_ID)
+        val apps = AppRepositoryImpl(api, FakeAppDetailsDao()).getSimilarApps(APP_ID)
 
         assertEquals(1, apps.size)
         assertEquals("82ea6f63-2b2a-43e1-b54c-ec62e6e27229", apps.single().id)

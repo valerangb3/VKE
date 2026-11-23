@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -96,6 +99,31 @@ class DetailsScreenTest {
             }
         }
         composeRule.onNodeWithText(context.getString(R.string.install_completed)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun wishlistButtonHasAccessibleStateAndSwitchesBothDirections() {
+        var state by mutableStateOf(DetailsUiState.Content(details, emptyList()))
+        var clicks = 0
+        composeRule.setContent {
+            VKETheme {
+                DetailsScreen(
+                    state = state,
+                    onBackClick = {},
+                    onWishlistClick = {
+                        clicks++
+                        val updated = state.details.copy(isInWishlist = !state.isInWishlist)
+                        state = state.copy(details = updated, isInWishlist = updated.isInWishlist)
+                    },
+                )
+            }
+        }
+        val add = context.getString(R.string.wishlist_add)
+        val remove = context.getString(R.string.wishlist_remove)
+        composeRule.onNodeWithContentDescription(add).assertIsOff().performClick()
+        composeRule.onNodeWithContentDescription(remove).assertIsOn().performClick()
+        composeRule.onNodeWithContentDescription(add).assertIsOff()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals(2, clicks) }
     }
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext

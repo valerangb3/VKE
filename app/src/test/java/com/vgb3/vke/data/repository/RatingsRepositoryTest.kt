@@ -3,6 +3,7 @@ package com.vgb3.vke.data.repository
 import com.vgb3.vke.data.dto.AppDetailsDto
 import com.vgb3.vke.data.dto.AppDto
 import com.vgb3.vke.data.network.CatalogApi
+import com.vgb3.vke.testutil.FakeAppDetailsDao
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -24,7 +25,7 @@ class RatingsRepositoryTest {
     fun sequentialRequestsTakeTwelveDelaysWithOnlyOneActiveRequest() = runTest {
         val api = TrackingApi()
         val started = testScheduler.currentTime
-        val ratings = AppRepositoryImpl(api).loadRatingsSequentially(ids)
+        val ratings = AppRepositoryImpl(api, FakeAppDetailsDao()).loadRatingsSequentially(ids)
 
         assertEquals(18_000L, testScheduler.currentTime - started)
         assertEquals(ids, api.requested)
@@ -36,7 +37,7 @@ class RatingsRepositoryTest {
     fun parallelRequestsStartTogetherAndOnlyTakeOneDelay() = runTest {
         val api = TrackingApi()
         val started = testScheduler.currentTime
-        val ratings = AppRepositoryImpl(api).loadRatingsInParallel(ids)
+        val ratings = AppRepositoryImpl(api, FakeAppDetailsDao()).loadRatingsInParallel(ids)
 
         assertEquals(1500L, testScheduler.currentTime - started)
         assertEquals(12, api.maxActive)
@@ -48,7 +49,7 @@ class RatingsRepositoryTest {
     @Test
     fun cancellingParentCancelsEveryParallelRequest() = runTest {
         val api = TrackingApi()
-        val job = launch { AppRepositoryImpl(api).loadRatingsInParallel(ids) }
+        val job = launch { AppRepositoryImpl(api, FakeAppDetailsDao()).loadRatingsInParallel(ids) }
         runCurrent()
         assertEquals(12, api.active)
 
@@ -62,7 +63,7 @@ class RatingsRepositoryTest {
     fun oneFailedChildCancelsItsSiblingsAndPropagatesTheError() = runTest {
         val api = TrackingApi(failingId = ids.first())
         try {
-            AppRepositoryImpl(api).loadRatingsInParallel(ids)
+            AppRepositoryImpl(api, FakeAppDetailsDao()).loadRatingsInParallel(ids)
             error("Expected rating failure")
         } catch (_: IOException) {
             assertEquals(0, api.active)
@@ -73,7 +74,7 @@ class RatingsRepositoryTest {
     @Test
     fun emptyListDoesNotStartAnyRequests() = runTest {
         val api = TrackingApi()
-        val repository = AppRepositoryImpl(api)
+        val repository = AppRepositoryImpl(api, FakeAppDetailsDao())
         assertTrue(repository.loadRatingsSequentially(emptyList()).isEmpty())
         assertTrue(repository.loadRatingsInParallel(emptyList()).isEmpty())
         assertTrue(api.requested.isEmpty())
