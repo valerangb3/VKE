@@ -30,4 +30,6 @@
     <string name="ratings_error">Не удалось загрузить рейтинги. Попробуйте ещё раз.</string>
     <string name="app_rating">★ %1$.1f</string>
     <string name="app_rating_pending">★ —</string>
+    <string name="wishlist_add">Добавить в список желаний</string>
+    <string name="wishlist_remove">Удалить из списка желаний</string>
 </resources>

@@ -2,8 +2,11 @@ package com.vgb3.vke.presentation.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vgb3.vke.domain.model.SimilarApp
 import com.vgb3.vke.domain.usecase.GetAppDetailsUseCase
 import com.vgb3.vke.domain.usecase.GetSimilarAppsUseCase
+import com.vgb3.vke.domain.usecase.ObserveAppDetailsUseCase
+import com.vgb3.vke.domain.usecase.ToggleWishlistUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -14,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -22,6 +26,8 @@ class DetailsViewModel @AssistedInject constructor(
     @Assisted private val appId: String,
     private val getAppDetails: GetAppDetailsUseCase,
     private val getSimilarApps: GetSimilarAppsUseCase,
+    private val observeAppDetails: ObserveAppDetailsUseCase,
+    private val toggleWishlistUseCase: ToggleWishlistUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DetailsUiState>(DetailsUiState.Loading)
@@ -29,6 +35,8 @@ class DetailsViewModel @AssistedInject constructor(
 
     private var loadJob: Job? = null
     private var installJob: Job? = null
+    private var observeJob: Job? = null
+    private var similarApps: List<SimilarApp> = emptyList()
 
     init {
         loadDetails()
@@ -38,9 +46,11 @@ class DetailsViewModel @AssistedInject constructor(
         if (loadJob?.isActive == true) return
         installJob?.cancel()
         installJob = null
+        similarApps = emptyList()
+        _state.value = DetailsUiState.Loading
+        observeDetails()
         loadJob = viewModelScope.launch {
-            _state.value = DetailsUiState.Loading
-            val details = try {
+            try {
                 getAppDetails(appId)
             } catch (exception: CancellationException) {
                 throw exception
@@ -49,12 +59,9 @@ class DetailsViewModel @AssistedInject constructor(
                 return@launch
             }
 
-            val content = DetailsUiState.Content(details, emptyList())
-            _state.value = content
-
             // Дополнительный каталог не задерживает показ карточки и не скрывает её при ошибке.
             try {
-                val similarApps = getSimilarApps(appId)
+                similarApps = getSimilarApps(appId)
                 _state.update { current ->
                     if (current is DetailsUiState.Content) {
                         current.copy(similarApps = similarApps)
@@ -66,6 +73,36 @@ class DetailsViewModel @AssistedInject constructor(
                 throw exception
             } catch (_: Exception) {
                 // Карточка остаётся доступной без блока других приложений.
+            }
+        }
+    }
+
+    private fun observeDetails() {
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
+            observeAppDetails(appId)
+                .catch { _state.value = DetailsUiState.Error }
+                .collect { details ->
+                    _state.update { current ->
+                        if (current is DetailsUiState.Content) {
+                            current.copy(details = details, isInWishlist = details.isInWishlist)
+                        } else {
+                            DetailsUiState.Content(details, similarApps)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun toggleWishlist() {
+        if (_state.value !is DetailsUiState.Content) return
+        viewModelScope.launch {
+            try {
+                toggleWishlistUseCase(appId)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _state.value = DetailsUiState.Error
             }
         }
     }

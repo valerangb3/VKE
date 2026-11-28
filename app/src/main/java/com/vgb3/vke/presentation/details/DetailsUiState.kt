@@ -10,5 +10,6 @@ sealed interface DetailsUiState {
         val details: AppDetails,
         val similarApps: List<SimilarApp>,
         val installState: InstallState = InstallState.NotInstalled,
+        val isInWishlist: Boolean = details.isInWishlist,
     ) : DetailsUiState
 }

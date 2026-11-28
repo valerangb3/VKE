@@ -7,9 +7,14 @@ import com.vgb3.vke.domain.model.SimilarApp
 import com.vgb3.vke.domain.repository.AppRepository
 import com.vgb3.vke.domain.usecase.GetAppDetailsUseCase
 import com.vgb3.vke.domain.usecase.GetSimilarAppsUseCase
+import com.vgb3.vke.domain.usecase.ObserveAppDetailsUseCase
+import com.vgb3.vke.domain.usecase.ToggleWishlistUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -133,13 +138,20 @@ class InstallViewModelTest {
         appId,
         GetAppDetailsUseCase(repository),
         GetSimilarAppsUseCase(repository),
+        ObserveAppDetailsUseCase(repository),
+        ToggleWishlistUseCase(repository),
     )
 
     private fun DetailsViewModel.content() = state.value as DetailsUiState.Content
 
     private fun repository(similar: suspend () -> List<SimilarApp> = { emptyList() }) = object : AppRepository {
+        private val storedDetails = MutableStateFlow<AppDetails?>(null)
+        override fun observeAppDetails(id: String) = storedDetails.filterNotNull()
+        override suspend fun toggleWishlist(id: String) {
+            storedDetails.update { it?.copy(isInWishlist = !it.isInWishlist) }
+        }
         override suspend fun getApps(): List<App> = error("Not used")
-        override suspend fun getAppDetails(id: String): AppDetails = details
+        override suspend fun getAppDetails(id: String): AppDetails = details.also { storedDetails.value = it }
         override suspend fun getSimilarApps(id: String): List<SimilarApp> = similar()
         override suspend fun loadRatingsSequentially(ids: List<String>): Map<String, Float> = error("Not used")
         override suspend fun loadRatingsInParallel(ids: List<String>): Map<String, Float> = error("Not used")

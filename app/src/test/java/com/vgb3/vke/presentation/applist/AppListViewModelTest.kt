@@ -172,6 +172,8 @@ class AppListViewModelTest {
         }
 
         override suspend fun getAppDetails(id: String): AppDetails = error("Not used")
+        override fun observeAppDetails(id: String): kotlinx.coroutines.flow.Flow<AppDetails> = error("Not used")
+        override suspend fun toggleWishlist(id: String) = error("Not used")
 
         override suspend fun getSimilarApps(id: String): List<SimilarApp> = error("Not used")
 

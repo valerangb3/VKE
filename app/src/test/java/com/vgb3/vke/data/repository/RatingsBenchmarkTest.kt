@@ -3,11 +3,12 @@ package com.vgb3.vke.data.repository
 import com.vgb3.vke.data.dto.AppDetailsDto
 import com.vgb3.vke.data.dto.AppDto
 import com.vgb3.vke.data.network.CatalogApi
+import com.vgb3.vke.testutil.FakeAppDetailsDao
+import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.system.measureTimeMillis
 
 class RatingsBenchmarkTest {
     @Test
@@ -20,7 +21,7 @@ class RatingsBenchmarkTest {
             override suspend fun getAppDetails(id: String): AppDetailsDto = error("Not used")
             override suspend fun getCatalogAppDetails(id: String): AppDetailsDto = error("Not used")
         }
-        val repository = AppRepositoryImpl(api)
+        val repository = AppRepositoryImpl(api, FakeAppDetailsDao())
         val ids = repository.getApps().map { it.id }
         val sequential: Map<String, Float>
         val sequentialMs = measureTimeMillis { sequential = repository.loadRatingsSequentially(ids) }
