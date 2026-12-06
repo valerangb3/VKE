@@ -37,6 +37,7 @@ fun DetailsScreen(
         onBackClick = onBackClick,
         onRetryClick = viewModel::loadDetails,
         onInstallClick = viewModel::onInstallClick,
+        onWishlistClick = viewModel::toggleWishlist,
         modifier = modifier,
     )
 }
@@ -48,6 +49,7 @@ fun DetailsScreen(
     modifier: Modifier = Modifier,
     onRetryClick: () -> Unit = {},
     onInstallClick: () -> Unit = {},
+    onWishlistClick: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -55,6 +57,8 @@ fun DetailsScreen(
             Toolbar(
                 onShareClick = {},
                 onBackClick = onBackClick,
+                isInWishlist = (state as? DetailsUiState.Content)?.isInWishlist ?: false,
+                onWishlistClick = onWishlistClick.takeIf { state is DetailsUiState.Content },
             )
         },
     ) { contentPadding ->
