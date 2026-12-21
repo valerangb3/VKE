@@ -1,6 +1,7 @@
 package com.vgb3.vke.presentation.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -30,6 +32,7 @@ fun ScreenshotsList(
     screenshotUrlList: List<String>,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onScreenshotClick: (Int) -> Unit = {},
 ) {
     Column(modifier) {
         Text(
@@ -43,10 +46,10 @@ fun ScreenshotsList(
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(screenshotUrlList) { url ->
+            itemsIndexed(screenshotUrlList) { index, url ->
                 AsyncImage(
                     model = url,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.screenshot_open, index + 1),
                     // Crop: картинка заполняет всю карточку 9:16;
                     // если пропорции чуть отличаются, лишнее обрежется, а не останутся поля.
                     contentScale = ContentScale.Crop,
@@ -54,6 +57,7 @@ fun ScreenshotsList(
                         .width(160.dp)
                         .aspectRatio(9f / 16f)
                         .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { onScreenshotClick(index) }
                         // Фон-заглушка, пока картинка грузится (или если не загрузилась).
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )

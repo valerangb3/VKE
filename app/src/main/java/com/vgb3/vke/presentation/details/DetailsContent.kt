@@ -33,6 +33,9 @@ fun DetailsContent(
     installState: InstallState = InstallState.NotInstalled,
     onInstallClick: () -> Unit = {},
 ) {
+    var selectedScreenshotIndex by rememberSaveable(appDetails.id, appDetails.screenshotItems) {
+        mutableStateOf<Int?>(null)
+    }
     var descriptionCollapsed by rememberSaveable(appDetails.id) { mutableStateOf(true) }
     Column(
         modifier = modifier.verticalScroll(rememberScrollState())
@@ -66,6 +69,7 @@ fun DetailsContent(
             Spacer(Modifier.height(12.dp))
             ScreenshotsList(
                 screenshotUrlList = appDetails.screenshotItems,
+                onScreenshotClick = { selectedScreenshotIndex = it },
                 contentPadding = PaddingValues(horizontal = 16.dp),
             )
         }
@@ -90,6 +94,15 @@ fun DetailsContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp),
+        )
+    }
+
+    selectedScreenshotIndex?.takeIf { it in appDetails.screenshotItems.indices }?.let { index ->
+        ScreenshotViewer(
+            screenshots = appDetails.screenshotItems,
+            currentIndex = index,
+            onIndexChange = { selectedScreenshotIndex = it },
+            onDismiss = { selectedScreenshotIndex = null },
         )
     }
 }

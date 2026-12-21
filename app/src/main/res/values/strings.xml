@@ -32,4 +32,12 @@
     <string name="app_rating_pending">★ —</string>
     <string name="wishlist_add">Добавить в список желаний</string>
     <string name="wishlist_remove">Удалить из списка желаний</string>
+    <string name="screenshot_open">Открыть снимок %1$d</string>
+    <string name="screenshot_counter">%1$d из %2$d</string>
+    <string name="screenshot_image">Снимок %1$d из %2$d</string>
+    <string name="screenshot_close">Закрыть</string>
+    <string name="screenshot_previous">Предыдущий</string>
+    <string name="screenshot_next">Следующий</string>
+    <string name="screenshot_loading">Загрузка снимка</string>
+    <string name="screenshot_load_error">Не удалось загрузить снимок</string>
 </resources>
